@@ -344,3 +344,38 @@ func TestOlderIssueFollowsLaterRename(t *testing.T) {
 		}
 	}
 }
+
+// The oldest commit of a shallow clone is not read: git would show it as adding the whole project (codist-git#8).
+// It is saved as done with a note, and the model is never asked, so a lane does not pick it again.
+func TestShallowBoundaryNotRead(t *testing.T) {
+	tr := testrepo.New(t)
+	dir := filepath.Join(t.TempDir(), "clone")
+	if out, err := exec.Command("git", "clone", "-q", "--depth", "2", "file://"+tr.Dir, dir).CombinedOutput(); err != nil {
+		t.Fatalf("clone: %s", out)
+	}
+	repo, err := git.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(repo.Close)
+	st, err := store.Open(t.TempDir(), "shop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	fm := &fakeModel{reply: `{"findings":[{"line":17,"severity":"high","title":"Missing order returns null","evidence":"Order order = orders.findById(id).orElse(null);","detail":"d"}]}`}
+	r := &Reviewer{Repo: repo, Store: st, MaxFiles: 8, Model: fm.client(t)}
+	if err := r.Review(context.Background(), tr.Bug, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	rv := st.Reviews()[tr.Bug]
+	if rv.Status != "done" || rv.Note != shallowNote || rv.Model == "" {
+		t.Errorf("review of the boundary: %+v", rv)
+	}
+	if fs := st.Findings(tr.Bug); len(fs) != 0 || len(fm.prompts) != 0 {
+		t.Errorf("the boundary was read: %d findings, %d prompts", len(fs), len(fm.prompts))
+	}
+	if err := r.Review(context.Background(), tr.Fix, Options{}); err != nil || len(fm.prompts) == 0 {
+		t.Errorf("the commit after it is read as usual: %v, %d prompts", err, len(fm.prompts))
+	}
+}

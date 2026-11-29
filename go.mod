@@ -3,7 +3,7 @@ module github.com/abxengg/codist-review
 go 1.26.0
 
 require (
-	github.com/abxengg/codist-git v0.7.0
+	github.com/abxengg/codist-git v0.7.1-0.20261129044256-03311fbb1a6d
 	github.com/abxengg/codist-java v0.6.0
 	github.com/abxengg/codist-model v0.8.0
 	modernc.org/sqlite v1.61.1

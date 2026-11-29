@@ -50,7 +50,7 @@ type javaFile struct{ f *java.File }
 
 func (javaLang) Name() string            { return "java" }
 func (javaLang) Owns(path string) bool   { return strings.HasSuffix(path, ".java") }
-func (javaLang) IsTest(path string) bool { return strings.Contains(path, "/src/test/") }
+func (javaLang) IsTest(path string) bool { return strings.Contains("/"+path, "/src/test/") } // also src/test/ at the root
 func (javaLang) Parse(path string, src []byte) Parsed {
 	return javaFile{java.Parse(path, src)}
 }

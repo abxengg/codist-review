@@ -1,5 +1,7 @@
 github.com/abxengg/codist-git v0.7.0 h1:Bbii91WYN4qTjLqzEDw0U/Ba/n+7ErCHUhcTW0x5Gn0=
 github.com/abxengg/codist-git v0.7.0/go.mod h1:VzPRB84JgwgZZt3GG8CBfFeqWSGQCMbVYv+/kEz/P1I=
+github.com/abxengg/codist-git v0.7.1-0.20261129044256-03311fbb1a6d h1:3ZnaSBDMSNK8PqU62oFiBEeGiwnnkTw+rnE6A7H37g4=
+github.com/abxengg/codist-git v0.7.1-0.20261129044256-03311fbb1a6d/go.mod h1:VzPRB84JgwgZZt3GG8CBfFeqWSGQCMbVYv+/kEz/P1I=
 github.com/abxengg/codist-java v0.6.0 h1:33gs/6FniMY0qkn5XbfBLpsri+5xKs9GLmVDGim8GXA=
 github.com/abxengg/codist-java v0.6.0/go.mod h1:kvwoO80CMgn6PbB8VkNkDraxYZ7JXgwI+XhgeIQHPuQ=
 github.com/abxengg/codist-model v0.8.0 h1:0WapXc7V1p9+ON8L2IMyJjs8tt0RfJwYDNMawBVOO8M=

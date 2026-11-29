@@ -75,6 +75,15 @@ func (r *Reviewer) Review(ctx context.Context, sha string, opt Options) error {
 		return err
 	}
 	sha = c.SHA // always store under the full id, whatever form it was given in
+	// The oldest commit of a shallow clone: its parent was not fetched, so what it changed is unknown (codist-git#8).
+	if c.Shallow {
+		model := ""
+		if r.Model != nil && !opt.RulesOnly {
+			model = r.Model.Name // recorded as read, so a model lane does not pick it again
+		}
+		now := time.Now()
+		return r.Store.SetReview(store.Review{SHA: sha, Status: "done", Model: model, Started: now, Finished: now, Note: shallowNote})
+	}
 	r.head, r.docs = r.Repo.Head(), nil
 	defer func() { r.head, r.docs = "", nil }()
 	started := time.Now()
@@ -231,7 +240,7 @@ func (r *Reviewer) Review(ctx context.Context, sha string, opt Options) error {
 				logger().Info("dropped model findings", "sha", c.Short, "path", t.change.Path, "count", dropped)
 			}
 			// exact facts first; a contradicted claim skips the second look
-			reads = append(reads, read{t, others, r.contradict(sha, t.change, t.file, others, got)})
+			reads = append(reads, read{t, others, r.contradict(sha, t.change, t.file, others, got, codeOnce)})
 		}
 		for _, rd := range reads {
 			if ctx.Err() != nil {
@@ -343,6 +352,10 @@ func NextDeep(st *store.Store, repo *git.Repo, limit int) string {
 	}
 	return ""
 }
+
+// shallowNote is the note of the oldest commit of a shallow clone, which is not read.
+const shallowNote = "Not read: this is the oldest commit of a shallow clone, so the commit before it was not fetched and " +
+	"what this one changed is unknown. Fetch more history (git fetch --deepen=100) to have it read."
 
 // cannotRead starts the note of a review the model was asked for and could not do.
 const cannotRead = "The model could not read this commit"

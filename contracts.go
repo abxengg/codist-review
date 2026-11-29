@@ -175,7 +175,7 @@ func (r *Reviewer) codeAt(sha string) *code {
 	}
 	var paths []string
 	for _, f := range files {
-		if strings.HasSuffix(f, ".java") && !strings.Contains(f, "/src/test/") && (r.Ignored == nil || !r.Ignored(f)) {
+		if strings.HasSuffix(f, ".java") && !strings.Contains("/"+f, "/src/test/") && (r.Ignored == nil || !r.Ignored(f)) {
 			paths = append(paths, f)
 		}
 	}
