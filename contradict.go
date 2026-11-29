@@ -108,7 +108,7 @@ func (r *Reviewer) stringEqWrong(path string, f Parsed, fd store.Finding) string
 // method the claim is about, a name the claim quotes, or a name this file's change declares near the claim.
 func doneElsewhere(f Parsed, ch git.FileChange, others []git.FileChange, fd store.Finding) string {
 	text := fd.Title + " " + fd.Detail
-	if len(others) == 0 || !missingClaim(text) {
+	if len(others) == 0 || !missingClaim(fd.Title, fd.Detail) {
 		return ""
 	}
 	// Most specific first: what the claim quotes, then what this change declares, then the method the claim is in.
@@ -144,7 +144,7 @@ func doneElsewhere(f Parsed, ch git.FileChange, others []git.FileChange, fd stor
 					strings.HasPrefix(code, "import ") || strings.HasPrefix(code, "package ") {
 					continue // a comment or an import does nothing
 				}
-				if re.MatchString(code) {
+				if re.MatchString(code) && !declares(code, n) {
 					return fmt.Sprintf("This commit does it in another file: %s uses %s (`%s`).", o.Path, n, code)
 				}
 			}
@@ -162,10 +162,43 @@ func keys(m map[string]bool) []string {
 }
 
 // missingClaim says a claim calls something missing that another file could be doing, and is not about a check,
-// argument or parameter of this file's own code.
-func missingClaim(text string) bool {
-	m := claimMissing.FindString(text)
-	return m != "" && !claimMissingOwn.MatchString(m)
+// argument or parameter. The title and the sentence that says what is missing are both read for that: Paper 682b09d
+// in the wild titled "Missing validation for positive distance limit" and wrote only "but is missing here".
+func missingClaim(title, detail string) bool {
+	if claimMissingOwn.MatchString(title) {
+		return false
+	}
+	text := title + " " + detail
+	for _, at := range claimMissing.FindAllStringIndex(text, -1) {
+		if !claimMissingOwn.MatchString(sentenceAt(text, at[0], at[1])) {
+			return true
+		}
+	}
+	return false
+}
+
+// sentenceAt is the sentence of text that holds text[from:to].
+func sentenceAt(text string, from, to int) string {
+	start := strings.LastIndex(text[:from], ". ")
+	if start < 0 {
+		start = 0
+	} else {
+		start += 2
+	}
+	end := strings.Index(text[to:], ". ")
+	if end < 0 {
+		return text[start:]
+	}
+	return text[start : to+end]
+}
+
+// declares says a line only declares name (a class, a method or a constructor of that name): declaring a thing does
+// not do what a claim says is missing (Paper 682b09d: a constructor of CraftFishHook was taken as its validation).
+func declares(line, name string) bool {
+	if m := declared.FindStringSubmatch(line); m != nil && m[1] == name {
+		return true
+	}
+	return regexp.MustCompile(`\b(class|interface|enum|record)\s+` + regexp.QuoteMeta(name) + `\b`).MatchString(line)
 }
 
 // generic names say nothing about which code a claim means.

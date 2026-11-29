@@ -190,3 +190,42 @@ func TestArity(t *testing.T) {
 		t.Error("declaration")
 	}
 }
+
+// Paper 682b09d in the wild: the model said CraftFishHook does not validate a value, and the only line that named
+// CraftFishHook in the other file was its constructor. A claim about a missing validation is about a check, and a
+// declaration does nothing, so neither is answered by another file.
+func TestValidationClaimsAndDeclarationsAreNoEvidence(t *testing.T) {
+	r := &Reviewer{}
+	api := "package p;\n\npublic interface FishHook {\n  void setMaxFishHookDistance(float maxDistance);\n}\n"
+	f := Java.Parse("FishHook.java", []byte(api))
+	ch := git.FileChange{Path: "FishHook.java", Patch: "@@ -3,0 +4,1 @@\n+  void setMaxFishHookDistance(float maxDistance);\n"}
+	craft := git.FileChange{Path: "CraftFishHook.java",
+		Patch: "@@ -20,1 +20,1 @@\n-    public CraftFishHook(CraftServer server, FishingHook entity) {\n+    public CraftFishHook(final CraftServer server, final FishingHook entity) {\n"}
+	claim := store.Finding{Line: 4, Severity: "medium", Title: "Missing validation for positive distance limit in CraftFishHook",
+		Detail: "However, the implementing class `CraftFishHook` does not validate this parameter. The validation logic exists in other setters (like `setMinWaitTime`) but is missing here."}
+	if got := r.contradict("abcdef1", ch, f, []git.FileChange{craft}, []store.Finding{claim}, nil); got[0].Doubt != "" {
+		t.Errorf("a missing validation is not answered by another file: %+v", got[0])
+	}
+
+	// Without the word "validation", the claim is a missing claim, and still the constructor is no evidence.
+	claim.Title, claim.Detail = "Distance limit is not handled", "The implementing class `CraftFishHook` is missing the code for it."
+	if got := r.contradict("abcdef1", ch, f, []git.FileChange{craft}, []store.Finding{claim}, nil); got[0].Doubt != "" {
+		t.Errorf("a constructor declaration does nothing: %+v", got[0])
+	}
+	// A line that uses the name is evidence.
+	craft.Patch += "+    hooks.add(new CraftFishHook(server, entity));\n"
+	if got := r.contradict("abcdef1", ch, f, []git.FileChange{craft}, []store.Finding{claim}, nil); !strings.Contains(got[0].Doubt, "hooks.add") {
+		t.Errorf("a line that uses CraftFishHook is evidence: %+v", got[0])
+	}
+}
+
+func TestSentenceAt(t *testing.T) {
+	text := "First one. The validation exists elsewhere but is missing here. Last."
+	i := strings.Index(text, "is missing")
+	if got := sentenceAt(text, i, i+len("is missing")); got != "The validation exists elsewhere but is missing here" {
+		t.Errorf("got %q", got)
+	}
+	if got := sentenceAt("is missing", 0, 10); got != "is missing" {
+		t.Errorf("got %q", got)
+	}
+}
